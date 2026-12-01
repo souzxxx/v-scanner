@@ -11,13 +11,14 @@ Key exports:
   UpdateFile - replaces version specifiers for the given packages in a requirements.txt
 
 Connects to:
-  update.go       - called when the target file ends in .txt
+  update.go       - called when the target file ends in .txt or .in (pip-tools)
   pypi/client.go  - imports NormalizeName for case-insensitive name matching
 */
 
 package requirements
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -89,9 +90,15 @@ func replaceSpec(
 		return match
 	}
 
+	// Keep whatever whitespace followed the old spec (the gap before an
+	// inline "# comment", or a \r on CRLF files) so formatting survives.
+	oldSpec := groups[3]
+	trailing := oldSpec[len(bytes.TrimRight(oldSpec, " \t\r")):]
+
 	var b []byte
 	b = append(b, groups[1]...)
 	b = append(b, groups[2]...)
 	b = append(b, []byte(newSpec)...)
+	b = append(b, trailing...)
 	return b
 }

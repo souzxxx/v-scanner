@@ -4,7 +4,7 @@ update.go
 
 CLI commands and scan orchestration for angela
 
-Defines all five cobra commands (init, update, check, scan, cache) and
+Defines the cobra commands (init, update, check, scan, cache, stats) and
 the core runUpdate and runScan functions that coordinate PyPI version
 fetching, OSV vulnerability scanning, dependency file writes, and result
 output. The verbose and minSeverity flags are package-level and shared
@@ -19,11 +19,12 @@ Connects to:
   pypi/client.go         - creates Client and calls FetchAllVersions
   osv/client.go          - calls NewClient and ScanPackages
   pyproject/parser.go    - calls ParseFile and ExtractMinVersion
-  requirements/parser.go - calls ParseFile when the target file ends in .txt
+  requirements/parser.go - calls ParseFile when the target file ends in .txt or .in
   pyproject/writer.go    - calls UpdateFile after resolving new versions
-  requirements/writer.go - calls UpdateFile when the target file ends in .txt
+  requirements/writer.go - calls UpdateFile when the target file ends in .txt or .in
   output.go              - calls all Print functions to render results
   monitor.go             - newMonitorCmd registered on the root command
+  stats.go               - newStatsCmd registered on root and under cache
   ui                     - uses PrintBanner and NewSpinner
 */
 
@@ -51,6 +52,7 @@ import (
 var (
 	verbose     bool
 	minSeverity string
+	noColor     bool
 )
 
 type updateFlags struct {
@@ -89,6 +91,7 @@ latest stable versions, and checks for known CVEs using OSV.dev.`,
 		PersistentPreRun: func(
 			_ *cobra.Command, _ []string,
 		) {
+			ui.ApplyColorMode(noColor)
 			if !jsonMode() {
 				ui.PrintBanner()
 			}
@@ -98,6 +101,7 @@ latest stable versions, and checks for known CVEs using OSV.dev.`,
 	defaultHelp := root.HelpFunc()
 	root.SetHelpFunc(
 		func(cmd *cobra.Command, args []string) {
+			ui.ApplyColorMode(noColor)
 			if cmd.Root() == cmd {
 				ui.PrintBannerWithArt()
 			} else {
@@ -115,6 +119,10 @@ latest stable versions, and checks for known CVEs using OSV.dev.`,
 		&minSeverity, "min-severity", "",
 		"minimum severity to report (critical, high, moderate, low)",
 	)
+	root.PersistentFlags().BoolVar(
+		&noColor, "no-color", false,
+		"disable colored output (same as setting NO_COLOR=1)",
+	)
 
 	root.AddCommand(
 		newInitCmd(),
@@ -122,6 +130,7 @@ latest stable versions, and checks for known CVEs using OSV.dev.`,
 		newCheckCmd(),
 		newScanCmd(),
 		newCacheCmd(),
+		newStatsCmd(),
 		newMonitorCmd(),
 	)
 	return root
@@ -191,7 +200,18 @@ func newUpdateCmd() *cobra.Command {
 		Use:     "update [path]",
 		Aliases: []string{"u"},
 		Short:   "Update dependencies to latest stable versions",
-		Args:    cobra.MaximumNArgs(1),
+		Long: `update rewrites the version specifiers in a dependency file to the
+latest stable releases on PyPI, keeping comments and formatting intact.
+
+Supported files (picked by extension, default pyproject.toml):
+  pyproject.toml     [project] dependencies and optional-dependencies
+  requirements.txt   pip requirements (any *.txt)
+  requirements.in    pip-tools input (any *.in); after updating it, run
+                     pip-compile to regenerate the pinned requirements.txt`,
+		Example: `  angela update
+  angela update --safe --vulns
+  angela update --file requirements.in && pip-compile requirements.in`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f.file = resolveFile(f.file, args)
 			return runUpdate(cmd.Context(), f, false)
@@ -225,7 +245,18 @@ func newCheckCmd() *cobra.Command {
 		Use:     "check [path]",
 		Aliases: []string{"c"},
 		Short:   "Show available updates without modifying files",
-		Args:    cobra.MaximumNArgs(1),
+		Long: `check lists the updates "angela update" would apply, without writing
+anything. Use it in CI or before an update to review major bumps.
+
+Supported files (picked by extension, default pyproject.toml):
+  pyproject.toml     [project] dependencies and optional-dependencies
+  requirements.txt   pip requirements (any *.txt)
+  requirements.in    pip-tools input (any *.in); after updating it, run
+                     pip-compile to regenerate the pinned requirements.txt`,
+		Example: `  angela check
+  angela check --file requirements.in --vulns
+  angela check --json | jq '.updates[].name'`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f.file = resolveFile(f.file, args)
 			return runUpdate(cmd.Context(), f, true)
@@ -259,7 +290,21 @@ func newScanCmd() *cobra.Command {
 		Use:     "scan [path]",
 		Aliases: []string{"s"},
 		Short:   "Scan dependencies for known vulnerabilities",
-		Args:    cobra.MaximumNArgs(1),
+		Long: `scan queries OSV.dev for known vulnerabilities (CVE/GHSA) affecting the
+versions declared in a dependency file. CRITICAL findings are shown on a
+red background and HIGH on yellow; set NO_COLOR=1 or pass --no-color for
+plain text.
+
+Supported files (picked by extension, default pyproject.toml):
+  pyproject.toml     [project] dependencies and optional-dependencies
+  requirements.txt   pip requirements (any *.txt)
+  requirements.in    pip-tools input (any *.in); after updating it, run
+                     pip-compile to regenerate the pinned requirements.txt`,
+		Example: `  angela scan
+  angela scan --file requirements.in -v
+  angela scan --min-severity high --no-color
+  angela scan --json | jq '.vulnerabilities[].package'`,
+		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			file = resolveFile(file, args)
 			return runScan(cmd.Context(), file)
@@ -277,12 +322,19 @@ func newScanCmd() *cobra.Command {
 func newCacheCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "cache",
-		Short: "Manage the local response cache",
+		Short: "Inspect or clear the local PyPI response cache",
+		Long: `angela caches PyPI version lists in ~/.angela/cache for one hour and
+revalidates stale entries with ETags, so repeated runs are fast.
+
+  angela cache stats   show entries, disk usage, ages and hit rate
+  angela cache clear   delete every cached response and reset the counters`,
 	}
+
+	cmd.AddCommand(newStatsCmd())
 
 	cmd.AddCommand(&cobra.Command{
 		Use:   "clear",
-		Short: "Remove all cached PyPI responses",
+		Short: "Remove all cached PyPI responses and reset hit/miss counters",
 		RunE: func(_ *cobra.Command, _ []string) error {
 			client, err := pypi.NewClient(defaultCacheDir())
 			if err != nil {
@@ -397,6 +449,10 @@ func runUpdate(
 	PrintUpdates(updates)
 	PrintSkipped(updates)
 	PrintSummary(res, updated)
+
+	if updated && isRequirementsIn(f.file) {
+		printPipCompileHint(f.file)
+	}
 
 	return nil
 }
@@ -609,18 +665,48 @@ func isRequirementsTxt(path string) bool {
 	return strings.HasSuffix(strings.ToLower(path), ".txt")
 }
 
+// isRequirementsIn reports whether path is a pip-tools input file
+// (requirements.in, dev.in, ...). Its syntax is identical to
+// requirements.txt, so the same parser and writer handle it.
+func isRequirementsIn(path string) bool {
+	return strings.HasSuffix(strings.ToLower(path), ".in")
+}
+
+// isRequirementsFormat reports whether path uses the pip requirements
+// syntax (.txt or .in) rather than pyproject.toml
+func isRequirementsFormat(path string) bool {
+	return isRequirementsTxt(path) || isRequirementsIn(path)
+}
+
 func parseDeps(file string) ([]types.Dependency, error) {
-	if isRequirementsTxt(file) {
+	if isRequirementsFormat(file) {
 		return requirements.ParseFile(file)
 	}
 	return pyproject.ParseFile(file)
 }
 
 func updateDepsFile(file string, specs map[string]string) error {
-	if isRequirementsTxt(file) {
+	if isRequirementsFormat(file) {
 		return requirements.UpdateFile(file, specs)
 	}
 	return pyproject.UpdateFile(file, specs)
+}
+
+// printPipCompileHint reminds the user that a .in file is only the input
+// of pip-tools: the pinned requirements.txt must be regenerated from it.
+func printPipCompileHint(file string) {
+	fmt.Printf(
+		"  %s %s\n\n",
+		ui.HiYellow(ui.ArrowRight),
+		ui.HiBlackItalic(pipCompileHint(file)),
+	)
+}
+
+func pipCompileHint(file string) string {
+	return fmt.Sprintf(
+		"Run 'pip-compile %s' to regenerate the pinned requirements.txt",
+		filepath.Base(file),
+	)
 }
 
 func resolveMinSeverity(configVal string) string {

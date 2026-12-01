@@ -15,6 +15,7 @@ Key exports:
   NewClient        - creates a client with default timeouts and worker pool
   FetchVersions    - fetches the version list for a single package
   FetchAllVersions - concurrent bulk fetch across a list of package names
+  CacheStats       - cache size, entry ages and hit/miss counters
   NormalizeName    - normalizes a name to its PEP 503 canonical form
 
 Connects to:
@@ -104,6 +105,7 @@ func (c *Client) FetchVersions(
 
 	entry, hit := c.cache.Get(normalized)
 	if hit && c.cache.IsFresh(entry) {
+		c.cache.recordHit()
 		return entry.Versions, nil
 	}
 
@@ -124,6 +126,7 @@ func (c *Client) FetchVersions(
 	resp, err := c.doWithRetry(ctx, req)
 	if err != nil {
 		if entry != nil {
+			c.cache.recordHit()
 			return entry.Versions, nil
 		}
 		return nil, fmt.Errorf("fetch %s: %w", name, err)
@@ -133,6 +136,7 @@ func (c *Client) FetchVersions(
 	switch resp.StatusCode {
 	case http.StatusNotModified:
 		c.cache.Touch(normalized)
+		c.cache.recordRevalidated()
 		return entry.Versions, nil
 
 	case http.StatusNotFound:
@@ -150,6 +154,7 @@ func (c *Client) FetchVersions(
 			Versions: result.Versions,
 			CachedAt: time.Now(),
 		})
+		c.cache.recordMiss()
 		return result.Versions, nil
 
 	default:
@@ -194,8 +199,15 @@ func (c *Client) FetchAllVersions(
 		})
 	}
 
-	_ = g.Wait() //nolint:errcheck
+	_ = g.Wait()                //nolint:errcheck
+	_ = c.cache.FlushCounters() //nolint:errcheck // stats are best-effort
 	return results
+}
+
+// CacheStats returns a snapshot of the cache directory and its
+// persisted hit/miss counters
+func (c *Client) CacheStats() (CacheStats, error) {
+	return c.cache.Stats()
 }
 
 // ClearCache removes all cached PyPI responses

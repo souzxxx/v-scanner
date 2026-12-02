@@ -74,14 +74,21 @@ func addJSONFlags(cmd *cobra.Command) {
 	cmd.MarkFlagsMutuallyExclusive("json", "json-compact")
 }
 
-// startSpinner returns the function that stops it
+// startSpinner returns the function that stops it. The spinner only
+// runs on an interactive terminal: piped or redirected output gets no
+// animation frames or cursor escape codes
 func startSpinner(msg string) func() {
-	if jsonMode() {
+	if jsonMode() || !stdoutIsTerminal() {
 		return func() {}
 	}
 	spin := ui.NewSpinner(msg)
 	spin.Start()
 	return spin.Stop
+}
+
+func stdoutIsTerminal() bool {
+	info, err := os.Stdout.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func printReport(report types.Report) error {

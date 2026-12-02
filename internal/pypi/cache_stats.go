@@ -210,7 +210,8 @@ func isEntryFile(name string) bool {
 
 func (c *Cache) loadCounters() (CacheCounters, error) {
 	var counters CacheCounters
-	data, err := os.ReadFile(filepath.Join(c.dir, statsFileName)) //nolint:gosec // fixed name inside cache dir
+	path := filepath.Join(c.dir, statsFileName)
+	data, err := os.ReadFile(path) //nolint:gosec // fixed name in cache dir
 	if err != nil {
 		return counters, err
 	}

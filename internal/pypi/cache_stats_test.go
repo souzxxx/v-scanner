@@ -153,7 +153,7 @@ func TestFlushCountersAccumulates(t *testing.T) {
 	}
 	again.recordHit()
 	again.recordRevalidated()
-	if err := again.FlushCounters(); err != nil {
+	if err = again.FlushCounters(); err != nil {
 		t.Fatalf("second flush: %v", err)
 	}
 
@@ -177,7 +177,8 @@ func TestFlushCountersNoopWhenIdle(t *testing.T) {
 	if err := c.FlushCounters(); err != nil {
 		t.Fatalf("FlushCounters: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(c.dir, statsFileName)); !os.IsNotExist(err) {
+	statsPath := filepath.Join(c.dir, statsFileName)
+	if _, err := os.Stat(statsPath); !os.IsNotExist(err) {
 		t.Errorf("expected no stats file, stat err = %v", err)
 	}
 }

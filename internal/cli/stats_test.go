@@ -16,7 +16,6 @@ Tests:
 package cli
 
 import (
-	"bytes"
 	"strings"
 	"testing"
 	"time"
@@ -65,8 +64,16 @@ func sampleStats(now time.Time) pypi.CacheStats {
 	return pypi.CacheStats{
 		Dir: "/tmp/cache",
 		Entries: []pypi.CacheEntryInfo{
-			{Name: "requests", Size: 1024, CachedAt: now.Add(-7 * 24 * time.Hour)},
-			{Name: "flask", Size: 512, CachedAt: now.Add(-5 * time.Minute)},
+			{
+				Name:     "requests",
+				Size:     1024,
+				CachedAt: now.Add(-7 * 24 * time.Hour),
+			},
+			{
+				Name:     "flask",
+				Size:     512,
+				CachedAt: now.Add(-5 * time.Minute),
+			},
 		},
 		TotalSize: 1536,
 		Counters: pypi.CacheCounters{
@@ -80,9 +87,7 @@ func TestRenderStatsReport(t *testing.T) {
 	t.Parallel()
 
 	now := time.Now()
-	var buf bytes.Buffer
-	renderStats(&buf, sampleStats(now), now)
-	out := stripANSI(buf.String())
+	out := stripANSI(renderStats(sampleStats(now), now))
 
 	for _, want := range []string{
 		"Cache Statistics",
@@ -105,9 +110,7 @@ func TestRenderStatsReport(t *testing.T) {
 func TestRenderStatsEmpty(t *testing.T) {
 	t.Parallel()
 
-	var buf bytes.Buffer
-	renderStats(&buf, pypi.CacheStats{}, time.Now())
-	out := stripANSI(buf.String())
+	out := stripANSI(renderStats(pypi.CacheStats{}, time.Now()))
 
 	if !strings.Contains(out, "cache is empty") {
 		t.Errorf("expected empty-cache message:\n%s", out)
@@ -124,9 +127,7 @@ func TestRenderStatsLowHitTip(t *testing.T) {
 	stats := sampleStats(now)
 	stats.Counters = pypi.CacheCounters{Hits: 2, Misses: 10}
 
-	var buf bytes.Buffer
-	renderStats(&buf, stats, now)
-	out := stripANSI(buf.String())
+	out := stripANSI(renderStats(stats, now))
 
 	if !strings.Contains(out, "TTL may be too short") {
 		t.Errorf("expected low hit rate tip:\n%s", out)
@@ -156,7 +157,8 @@ func TestBuildStatsJSON(t *testing.T) {
 	}
 
 	empty := buildStatsJSON(pypi.CacheStats{}, now)
-	if empty.Oldest != nil || empty.Newest != nil || empty.CountingSince != nil {
+	if empty.Oldest != nil || empty.Newest != nil ||
+		empty.CountingSince != nil {
 		t.Errorf("empty cache should have null oldest/newest/since: %+v", empty)
 	}
 }

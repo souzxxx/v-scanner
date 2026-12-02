@@ -193,31 +193,16 @@ func runInit() error {
 	return nil
 }
 
-func newUpdateCmd() *cobra.Command {
-	f := &updateFlags{}
-
-	cmd := &cobra.Command{
-		Use:     "update [path]",
-		Aliases: []string{"u"},
-		Short:   "Update dependencies to latest stable versions",
-		Long: `update rewrites the version specifiers in a dependency file to the
-latest stable releases on PyPI, keeping comments and formatting intact.
-
-Supported files (picked by extension, default pyproject.toml):
+// supportedFilesHelp is appended to the help of every command that reads
+// a dependency file
+const supportedFilesHelp = `Supported files (picked by extension, default pyproject.toml):
   pyproject.toml     [project] dependencies and optional-dependencies
   requirements.txt   pip requirements (any *.txt)
   requirements.in    pip-tools input (any *.in); after updating it, run
-                     pip-compile to regenerate the pinned requirements.txt`,
-		Example: `  angela update
-  angela update --safe --vulns
-  angela update --file requirements.in && pip-compile requirements.in`,
-		Args: cobra.MaximumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			f.file = resolveFile(f.file, args)
-			return runUpdate(cmd.Context(), f, false)
-		},
-	}
+                     pip-compile to regenerate the pinned requirements.txt`
 
+// addUpdateFlags registers the flags shared by update and check
+func addUpdateFlags(cmd *cobra.Command, f *updateFlags) {
 	cmd.Flags().StringVarP(
 		&f.file, "file", "f", "pyproject.toml",
 		"path to dependency file",
@@ -235,6 +220,30 @@ Supported files (picked by extension, default pyproject.toml):
 		"include pre-release versions",
 	)
 	addJSONFlags(cmd)
+}
+
+func newUpdateCmd() *cobra.Command {
+	f := &updateFlags{}
+
+	cmd := &cobra.Command{
+		Use:     "update [path]",
+		Aliases: []string{"u"},
+		Short:   "Update dependencies to latest stable versions",
+		Long: `update rewrites the version specifiers in a dependency file to the
+latest stable releases on PyPI, keeping comments and formatting intact.
+
+` + supportedFilesHelp,
+		Example: `  angela update
+  angela update --safe --vulns
+  angela update --file requirements.in && pip-compile requirements.in`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			f.file = resolveFile(f.file, args)
+			return runUpdate(cmd.Context(), f, false)
+		},
+	}
+
+	addUpdateFlags(cmd, f)
 	return cmd
 }
 
@@ -248,11 +257,7 @@ func newCheckCmd() *cobra.Command {
 		Long: `check lists the updates "angela update" would apply, without writing
 anything. Use it in CI or before an update to review major bumps.
 
-Supported files (picked by extension, default pyproject.toml):
-  pyproject.toml     [project] dependencies and optional-dependencies
-  requirements.txt   pip requirements (any *.txt)
-  requirements.in    pip-tools input (any *.in); after updating it, run
-                     pip-compile to regenerate the pinned requirements.txt`,
+` + supportedFilesHelp,
 		Example: `  angela check
   angela check --file requirements.in --vulns
   angela check --json | jq '.updates[].name'`,
@@ -263,23 +268,7 @@ Supported files (picked by extension, default pyproject.toml):
 		},
 	}
 
-	cmd.Flags().StringVarP(
-		&f.file, "file", "f", "pyproject.toml",
-		"path to dependency file",
-	)
-	cmd.Flags().BoolVar(
-		&f.safe, "safe", false,
-		"skip major version bumps",
-	)
-	cmd.Flags().BoolVar(
-		&f.vulns, "vulns", false,
-		"also scan for vulnerabilities",
-	)
-	cmd.Flags().BoolVar(
-		&f.includePrerelease, "include-prerelease", false,
-		"include pre-release versions",
-	)
-	addJSONFlags(cmd)
+	addUpdateFlags(cmd, f)
 	return cmd
 }
 
@@ -295,11 +284,7 @@ versions declared in a dependency file. CRITICAL findings are shown on a
 red background and HIGH on yellow; set NO_COLOR=1 or pass --no-color for
 plain text.
 
-Supported files (picked by extension, default pyproject.toml):
-  pyproject.toml     [project] dependencies and optional-dependencies
-  requirements.txt   pip requirements (any *.txt)
-  requirements.in    pip-tools input (any *.in); after updating it, run
-                     pip-compile to regenerate the pinned requirements.txt`,
+` + supportedFilesHelp,
 		Example: `  angela scan
   angela scan --file requirements.in -v
   angela scan --min-severity high --no-color

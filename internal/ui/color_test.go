@@ -24,15 +24,17 @@ import (
 	"github.com/fatih/color"
 )
 
-func withColorState(t *testing.T, noColor bool) {
+// withColorsOn forces colors on for one test and restores the previous
+// value afterwards
+func withColorsOn(t *testing.T) {
 	t.Helper()
 	prev := color.NoColor
-	color.NoColor = noColor
+	color.NoColor = false
 	t.Cleanup(func() { color.NoColor = prev })
 }
 
 func TestCriticalBadgeUsesRedBackground(t *testing.T) {
-	withColorState(t, false)
+	withColorsOn(t)
 
 	got := CriticalBadge(" CRITICAL ")
 	if !strings.Contains(got, "\x1b[") {
@@ -47,7 +49,7 @@ func TestCriticalBadgeUsesRedBackground(t *testing.T) {
 }
 
 func TestHighBadgeUsesBackground(t *testing.T) {
-	withColorState(t, false)
+	withColorsOn(t)
 
 	got := HighBadge(" HIGH ")
 	if !strings.Contains(got, "103") {
@@ -56,7 +58,7 @@ func TestHighBadgeUsesBackground(t *testing.T) {
 }
 
 func TestApplyColorModeNoColorEnv(t *testing.T) {
-	withColorState(t, false)
+	withColorsOn(t)
 	t.Setenv("NO_COLOR", "1")
 
 	ApplyColorMode(false)
@@ -70,7 +72,7 @@ func TestApplyColorModeNoColorEnv(t *testing.T) {
 }
 
 func TestApplyColorModeFlag(t *testing.T) {
-	withColorState(t, false)
+	withColorsOn(t)
 	t.Setenv("NO_COLOR", "")
 
 	ApplyColorMode(true)
@@ -84,7 +86,7 @@ func TestApplyColorModeFlag(t *testing.T) {
 }
 
 func TestApplyColorModeEmptyNoColor(t *testing.T) {
-	withColorState(t, false)
+	withColorsOn(t)
 	t.Setenv("NO_COLOR", "")
 
 	ApplyColorMode(false)

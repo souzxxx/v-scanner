@@ -11,7 +11,7 @@ several runs suggests the TTL is too short for how often angela is used.
 
 Key exports (package-internal):
   newStatsCmd  - the cobra command, registered under `cache` and on root
-  renderStats  - writes the human-readable report to an io.Writer
+  renderStats  - builds the human-readable report
   statsJSON    - the --json / --json-compact shape
   formatBytes  - 1536 -> "1.5 KB"
   humanAge     - 52h -> "2 days 4 hours"
@@ -77,8 +77,8 @@ func runStats(cacheDir string) error {
 	if jsonMode() {
 		return printStatsJSON(stdout, stats, time.Now())
 	}
-	renderStats(stdout, stats, time.Now())
-	return nil
+	_, err = fmt.Fprint(stdout, renderStats(stats, time.Now()))
+	return err
 }
 
 type statsEntryJSON struct {
@@ -150,64 +150,83 @@ func printStatsJSON(w io.Writer, stats pypi.CacheStats, now time.Time) error {
 	return err
 }
 
-func renderStats(w io.Writer, stats pypi.CacheStats, now time.Time) {
+// renderStats builds the human-readable report
+func renderStats(stats pypi.CacheStats, now time.Time) string {
+	var b strings.Builder
+	printf := func(format string, a ...any) {
+		b.WriteString(fmt.Sprintf(format, a...))
+	}
 	row := func(label, value string) {
-		fmt.Fprintf(w, "  %s %s\n", ui.HiBlack(padRight(label+":", 18)), value)
+		printf("  %s %s\n", ui.HiBlack(padRight(label+":", 18)), value)
 	}
 
-	fmt.Fprintf(w, "\n  %s\n", ui.HiCyanBold("Cache Statistics"))
-	fmt.Fprintf(w, "  %s\n", ui.HiBlack(ui.HRule(44)))
+	printf("\n  %s\n", ui.HiCyanBold("Cache Statistics"))
+	printf("  %s\n", ui.HiBlack(ui.HRule(44)))
 
 	row("Total entries", ui.HiWhite(fmt.Sprintf("%d", len(stats.Entries))))
 	row("Cache size", ui.HiWhite(formatBytes(stats.TotalSize)))
 
 	if oldest, ok := stats.Oldest(); ok {
 		newest, _ := stats.Newest()
-		row("Oldest entry", fmt.Sprintf("%s %s",
-			ui.HiWhite(ago(now.Sub(oldest.CachedAt))),
-			ui.HiBlack("("+oldest.Name+".json)"),
-		))
-		row("Newest entry", fmt.Sprintf("%s %s",
-			ui.HiWhite(ago(now.Sub(newest.CachedAt))),
-			ui.HiBlack("("+newest.Name+".json)"),
-		))
+		row("Oldest entry", entryAge(oldest, now))
+		row("Newest entry", entryAge(newest, now))
 		row("Average age", ui.HiWhite(humanAge(stats.AverageAge(now))))
 	} else {
 		row("Entries", ui.HiBlackItalic("cache is empty"))
 	}
 
-	c := stats.Counters
-	fmt.Fprintln(w)
+	printf("\n")
+	writeCounters(row, printf, stats.Counters, now)
+	printf("\n")
+	return b.String()
+}
+
+func entryAge(e pypi.CacheEntryInfo, now time.Time) string {
+	return fmt.Sprintf("%s %s",
+		ui.HiWhite(ago(now.Sub(e.CachedAt))),
+		ui.HiBlack("("+e.Name+".json)"),
+	)
+}
+
+func writeCounters(
+	row func(label, value string),
+	printf func(format string, a ...any),
+	c pypi.CacheCounters,
+	now time.Time,
+) {
 	if c.Lookups() == 0 {
 		row("Hit rate", ui.HiBlackItalic(
 			"no lookups recorded yet (run angela check or update)",
 		))
-	} else {
-		rate := c.HitRate()
-		rateColor := ui.HiGreen
-		if rate < lowHitRate {
-			rateColor = ui.HiYellow
-		}
-		row("Hit rate", rateColor(fmt.Sprintf(
-			"%.0f%% of %d lookups", rate*100, c.Lookups(),
-		)))
-		row("Hits", ui.Green(fmt.Sprintf("%d", c.Hits)))
-		row("Revalidated (304)", ui.Cyan(fmt.Sprintf("%d", c.Revalidated)))
-		row("Misses", ui.HiYellow(fmt.Sprintf("%d", c.Misses)))
-		if !c.Since.IsZero() {
-			row("Counting since", ui.HiBlack(ago(now.Sub(c.Since))))
-		}
-		if rate < lowHitRate && c.Lookups() >= 10 {
-			fmt.Fprintf(w, "\n  %s %s\n",
-				ui.HiYellow(ui.ArrowRight),
-				ui.HiBlackItalic(fmt.Sprintf(
-					"Hit rate below %.0f%%: the %s TTL may be too short for how often you run angela.",
-					lowHitRate*100, humanAge(pypi.DefaultCacheTTL),
-				)),
-			)
-		}
+		return
 	}
-	fmt.Fprintln(w)
+
+	rate := c.HitRate()
+	rateColor := ui.HiGreen
+	if rate < lowHitRate {
+		rateColor = ui.HiYellow
+	}
+	row("Hit rate", rateColor(fmt.Sprintf(
+		"%.0f%% of %d lookups", rate*100, c.Lookups(),
+	)))
+	row("Hits", ui.Green(fmt.Sprintf("%d", c.Hits)))
+	row("Revalidated (304)", ui.Cyan(fmt.Sprintf("%d", c.Revalidated)))
+	row("Misses", ui.HiYellow(fmt.Sprintf("%d", c.Misses)))
+	if !c.Since.IsZero() {
+		row("Counting since", ui.HiBlack(ago(now.Sub(c.Since))))
+	}
+
+	if rate < lowHitRate && c.Lookups() >= 10 {
+		tip := fmt.Sprintf(
+			"Hit rate below %.0f%%: the %s TTL may be too short"+
+				" for how often you run angela.",
+			lowHitRate*100,
+			humanAge(pypi.DefaultCacheTTL),
+		)
+		printf("\n  %s %s\n",
+			ui.HiYellow(ui.ArrowRight), ui.HiBlackItalic(tip),
+		)
+	}
 }
 
 // formatBytes renders a byte count with a binary (1024) base

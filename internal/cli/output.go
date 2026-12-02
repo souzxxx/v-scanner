@@ -27,6 +27,7 @@ package cli
 
 import (
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -435,8 +436,10 @@ func filterVulnsBySeverity(
 	return filtered
 }
 
+// PrintSummary prints the closing summary; when updated is true,
+// file names the dependency file that was rewritten
 func PrintSummary(
-	result types.ScanResult, updated bool,
+	result types.ScanResult, updated bool, file string,
 ) {
 	printDivider()
 	printSectionHeader(
@@ -448,7 +451,7 @@ func PrintSummary(
 		fmt.Printf(
 			"      %s %s\n",
 			ui.HiGreen(ui.Check),
-			ui.HiGreen("Updated pyproject.toml"),
+			ui.HiGreen("Updated "+filepath.Base(file)),
 		)
 	}
 	fmt.Printf(

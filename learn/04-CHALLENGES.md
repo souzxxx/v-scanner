@@ -1072,13 +1072,13 @@ Não apenas cole mensagens de erro. Explique seu entendimento do que _deveria_ a
 
 Acompanhe seu progresso:
 
-- [ ] Desafio Fácil 1: Severidade Codificada por Cores
-- [ ] Desafio Fácil 2: Estatísticas de Cache
-- [ ] Desafio Fácil 3: Modo de Saída JSON
-- [ ] Desafio Intermediário 4: Suporte a requirements.in
+- [x] Desafio Fácil 1: Severidade Codificada por Cores
+- [x] Desafio Fácil 2: Estatísticas de Cache
+- [x] Desafio Fácil 3: Modo de Saída JSON
+- [x] Desafio Intermediário 4: Suporte a requirements.in
 - [ ] Desafio Intermediário 5: Dependências Transitivas
 - [ ] Desafio Intermediário 6: Geração de SBOM
-- [ ] Desafio Avançado 7: Monitoramento Contínuo
+- [x] Desafio Avançado 7: Monitoramento Contínuo (versão reduzida: arquivo com versões fixadas `==`)
 - [ ] Desafio Avançado 8: Banco de Dados de Vulnerabilidades Privado
 - [ ] Desempenho: mais de 10.000 Pacotes
 - [ ] Segurança: Verificação de Assinatura de Pacote

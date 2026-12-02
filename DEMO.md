@@ -251,3 +251,42 @@ Não utiliza credenciais nem uma base privada de vulnerabilidades.
 A ausência de avisos em uma consulta não garante ausência de falhas.
 A ferramenta depende da disponibilidade e da cobertura das bases
 consultadas.
+
+## Conclusões
+
+### Resultados
+
+- Os cinco desafios do escopo (1, 2, 3, 4 e 7) estão integrados
+  na `main` e aparecem nos três GIFs acima.
+- O roteiro do monitor verifica sozinho as seis etapas e para
+  se alguma contagem fugir do esperado.
+- Testes com `-race` e lint rodam no CI a cada pull request.
+
+### O que aprendemos
+
+- Um aviso de vulnerabilidade é um alvo móvel: o mesmo arquivo
+  de dependências pode ficar inseguro sem nenhuma mudança no
+  código. Por isso o monitor guarda estado e compara rodadas.
+- Definir primeiro o contrato JSON (`Report`) permitiu que o
+  monitor, a saída `--json` e os testes fossem feitos em paralelo
+  pelos três integrantes.
+- Escolher a chave de deduplicação (`pacote@versão#ID`) foi a
+  decisão central: ela define o que conta como alerta novo,
+  repetido ou resolvido.
+
+### Limites do escopo
+
+- O monitor trata apenas arquivos com versões fixadas (`==`).
+  Intervalos como `>=` não indicam qual versão está instalada.
+- Os alertas são impressos no terminal e no log; não há envio
+  por e-mail, Slack ou webhook.
+- Os desafios 5 (dependências transitivas), 6 (SBOM) e 8 (base
+  privada) ficaram fora do escopo do grupo.
+
+### Próximos passos
+
+- Resolver dependências transitivas para que o scan e o monitor
+  enxerguem o grafo completo, não só as dependências diretas.
+- Enviar os alertas do monitor para um webhook.
+- Gerar um SBOM (CycloneDX) a partir do mesmo `Report` usado
+  pela saída JSON.

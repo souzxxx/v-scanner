@@ -433,7 +433,7 @@ func runUpdate(
 	PrintVulnerabilities(out.Vulns)
 	PrintUpdates(updates)
 	PrintSkipped(updates)
-	PrintSummary(res, updated)
+	PrintSummary(res, updated, f.file)
 
 	if updated && isRequirementsIn(f.file) {
 		printPipCompileHint(f.file)
@@ -476,7 +476,7 @@ func runScan(ctx context.Context, file string) error {
 		PrintError(out.Err.Error())
 	}
 	PrintVulnerabilities(out.Vulns)
-	PrintSummary(res, false)
+	PrintSummary(res, false, "")
 
 	return nil
 }

@@ -24,7 +24,7 @@ Construir uma ferramenta em Go que escaneia dependências Python (`pyproject.tom
 - Go: CLI, parsing de arquivos, concorrência, configuração TOML
 - Atualização de arquivos preservando comentários e formatação
 
-## � Caso tenha dificuldades com a base do projeto
+## 💡 Caso tenha dificuldades com a base do projeto
 
 > [!NOTE]
 > Este projeto combina Go, análise de dependências e consulta a APIs. Se você travar na base, estes recursos práticos ajudam.
@@ -54,29 +54,36 @@ Construir uma ferramenta em Go que escaneia dependências Python (`pyproject.tom
 
 ## ✅ Definition of Done
 
-- [ ] `angela scan` identifica CVEs em dependências Python
-- [ ] `angela update` atualiza dependências preservando comentários
-- [ ] Parsing PEP 440 correto com filtragem de pre-releases
-- [ ] Consultas paralelas ao PyPI com cache funcionando
-- [ ] Testes automatizados passam
-- [ ] Completar os desafios definidos no MVP (Desafios 1–3) em `learn/04-CHALLENGES.md`
+- [x] `angela scan` identifica CVEs em dependências Python
+- [x] `angela update` atualiza dependências preservando comentários
+- [x] Parsing PEP 440 correto com filtragem de pre-releases
+- [x] Consultas paralelas ao PyPI com cache funcionando
+- [x] Testes automatizados passam
+- [x] Completar os desafios definidos no MVP (Desafios 1–3) em `learn/04-CHALLENGES.md`
 
 ## 🧪 Validation
 
+Compile a partir deste repositório. O `go install ...@latest` instala o Angela original, sem as funcionalidades do grupo:
+
 ```bash
-go install github.com/CarterPerez-dev/angela/cmd/angela@latest
-angela scan
+mkdir -p bin
+go build -o bin/angela ./cmd/angela
 ```
 
 Teste com os arquivos em `testdata/` (`pyproject.toml`, `requirements.txt` e `requirements.in`):
 
 ```bash
-angela scan --file testdata/pyproject.toml          # selos de severidade coloridos
-NO_COLOR=1 angela scan --file testdata/pyproject.toml
-angela check --file testdata/requirements.in        # suporte a pip-tools
-angela cache stats                                  # rode algumas vezes e compare
-go test ./...
+./bin/angela scan --file testdata/pyproject.toml          # selos de severidade coloridos
+NO_COLOR=1 ./bin/angela scan --file testdata/pyproject.toml
+./bin/angela scan --file testdata/pyproject.toml --json   # saída estruturada
+./bin/angela check --file testdata/requirements.in        # suporte a pip-tools
+./bin/angela cache stats                                  # rode algumas vezes e compare
+bash scripts/demo-monitor.sh                              # monitor: 6 etapas verificadas
+just test                                                 # go test -race ./...
+just lint                                                 # golangci-lint
 ```
+
+O passo a passo completo, com os GIFs, está em [`DEMO.md`](DEMO.md).
 
 ## 🎬 Demo
 
@@ -114,8 +121,10 @@ Execute o scanner em um projeto Python de exemplo e explique:
 ## 🚀 Getting Started
 
 ```bash
-go install github.com/CarterPerez-dev/angela/cmd/angela@latest
-angela scan
+git clone https://github.com/souzxxx/v-scanner.git
+cd v-scanner
+go build -o bin/angela ./cmd/angela
+./bin/angela scan --file testdata/pyproject.toml
 ```
 
 > [!TIP]

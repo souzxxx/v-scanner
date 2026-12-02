@@ -1,49 +1,220 @@
 <!-- ©AngelaMos | 2026 -->
-<!-- DEMO.md -->
 
-<div align="center">
+# V_Scanner — demonstração do Grupo 2
 
-```ruby
- █████╗ ███╗   ██╗ ██████╗ ███████╗██╗      █████╗
-██╔══██╗████╗  ██║██╔════╝ ██╔════╝██║     ██╔══██╗
-███████║██╔██╗ ██║██║  ███╗█████╗  ██║     ███████║
-██╔══██║██║╚██╗██║██║   ██║██╔══╝  ██║     ██╔══██║
-██║  ██║██║ ╚████║╚██████╔╝███████╗███████╗██║  ██║
-╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚══════╝╚══════╝╚═╝  ╚═╝
+Scanner de vulnerabilidades em dependências Python, escrito em Go.
+O projeto parte do Angela e consulta OSV.dev e PyPI.
+
+## Problema: segurança da cadeia de dependências
+
+Um projeto pode utilizar bibliotecas com vulnerabilidades conhecidas,
+mesmo sem modificar seu próprio código. Além disso, novos avisos podem
+ser publicados para versões que já estavam instaladas.
+
+O V_Scanner permite consultar essas vulnerabilidades, visualizar sua
+severidade e acompanhar mudanças de risco entre execuções.
+
+## Funcionalidades adicionadas pelo grupo
+
+A entrega contempla os seguintes desafios:
+
+| Desafio | Funcionalidade | Situação deste documento |
+|---|---|---|
+| 1 | Severidade com cor de fundo e respeito a `NO_COLOR` | Aguardando integração e validação |
+| 2 | Estatísticas do cache: hits, misses, tamanho e idade | Aguardando integração e validação |
+| 3 | Saída estruturada com `--json` e `--json-compact` | Integrado e demonstrado |
+| 4 | Leitura de `requirements.in` e orientação sobre `pip-compile` | Aguardando integração e validação |
+| 7 | Monitoramento periódico com estado persistente e alertas de mudanças | Integrado e demonstrado |
+
+As pendências acima devem ser atualizadas após o merge e a validação
+das funcionalidades na `main`.
+
+## Executar o projeto
+
+Os comandos abaixo são para Linux, macOS ou Ubuntu no WSL, executados
+na raiz do repositório.
+
+Pré-requisitos:
+
+- Go compatível com o `go.mod`;
+- acesso à internet para as consultas às APIs;
+- Bash e `jq` para executar o roteiro do monitor.
+
+Compile a versão deste repositório:
+
+```bash
+mkdir -p bin
+go build -o bin/angela ./cmd/angela
 ```
 
-**Demonstração e Prévia**
+Consulte os comandos disponíveis:
 
-<br>
-
-<a href="https://pkg.go.dev/github.com/CarterPerez-dev/angela">
-  <img src="https://img.shields.io/badge/Go_Install-angela-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go install"/>
-</a>
-
-<br>
-
-```ruby
-go install github.com/CarterPerez-dev/angela/cmd/angela@latest
+```bash
+./bin/angela --help
 ```
 
-<br>
+## Demonstração 1 — scan e saída JSON
 
-[Verificação de Atualização](#update-check) · [Scan de Vulnerabilidade](#vulnerability-scan)
+O scan lê um arquivo de dependências e mostra as vulnerabilidades
+conhecidas encontradas nas versões consultadas:
 
-</div>
+```bash
+./bin/angela scan \
+  --file testdata/monitor/requirements-v1.txt
+```
 
----
+Para consumir o resultado em scripts ou outras ferramentas:
 
-### Verificação de Atualização
+```bash
+./bin/angela scan \
+  --file testdata/monitor/requirements-v1.txt \
+  --json | jq '.summary'
+```
 
-Consultas paralelas ao PyPI com parsing de versão PEP 440, expondo atualizações major e minor em dependências do pyproject.toml
+A saída JSON não inclui banner, spinner nem códigos de cores.
+A opção `--json-compact` produz JSON em uma única linha.
 
-![Verificação de Atualização](assets/check.png)
+![Scan de vulnerabilidades e resumo em JSON](assets/demo-scan-json.gif)
 
----
+A gravação mostra o scan e o resumo estruturado da versão integrada.
+A apresentação das novas cores será conferida após a integração
+do Desafio 1.
 
-### Scan de Vulnerabilidade
+## Demonstração 2 — estatísticas e requirements.in
 
-Integração com OSV.dev agrupando CVEs por pacote e severidade com a primeira versão corrigida por aviso
+Pendente de integração dos Desafios 2 e 4.
 
-![Scan de Vulnerabilidade](assets/scan.png)
+Após o merge, esta seção receberá os comandos verificados e o GIF
+demonstrando as estatísticas do cache e a leitura de `requirements.in`.
+
+## Demonstração 3 — monitor e mudanças de risco
+
+Execute:
+
+```bash
+bash scripts/demo-monitor.sh
+```
+
+O script compila o Angela e usa um diretório temporário com um único
+arquivo de dependências e um único arquivo de estado. Cada etapa
+executa um novo processo com `monitor --once`.
+
+| Etapa | Mudança | Resultado observado na gravação |
+|---|---|---|
+| 1 | Django 3.2.0 e Requests 2.25.0 | Baseline com 42 vulnerabilidades |
+| 2 | Nenhuma alteração | Nenhum alerta repetido |
+| 3 | Adição de Jinja2 2.11.0 | 5 alertas novos, somente do Jinja2 |
+| 4 | Django atualizado para 6.1.3 | 38 vulnerabilidades resolvidas |
+| 5 | Novo processo com o mesmo estado | Nenhum alerta repetido |
+| 6 | Remoção de uma entrada do estado local | Exatamente 1 alerta novo |
+
+![Monitor com persistência e comparação entre rodadas](assets/demo-monitor.gif)
+
+A execução gravada no Ubuntu/WSL completou as seis etapas em
+18 segundos. Uma execução anterior no Git Bash levou 30 segundos.
+
+As contagens refletem as respostas do OSV no momento das consultas
+e podem mudar. O script verifica os resultados de cada etapa e
+interrompe se encontrar um comportamento inesperado.
+
+### Simulação de um aviso recém-publicado
+
+Na última etapa, o script usa `jq` para remover uma entrada do
+estado temporário. A versão da dependência permanece igual.
+
+Como o aviso continua presente na resposta do OSV, o monitor
+passa a reconhecê-lo como novo em relação ao estado local.
+
+Essa é uma simulação: o script não publica nem modifica avisos
+no OSV.
+
+## Decisões técnicas
+
+### Identidade e deduplicação
+
+Cada ocorrência é identificada pela combinação:
+
+```text
+pacote-normalizado@versão#Vuln.ID
+```
+
+O nome do pacote é normalizado com `pypi.NormalizeName`.
+O identificador principal do OSV é utilizado porque os aliases
+associados a uma vulnerabilidade podem mudar.
+
+Uma chave presente na rodada atual e ausente no estado é nova.
+Uma chave presente no estado e ausente na rodada atual é resolvida.
+
+Na troca de versão, a camada de apresentação do monitor também
+identifica avisos que continuam afetando o pacote, evitando
+apresentá-los como uma correção seguida de um risco novo.
+
+### Versões fixadas
+
+Os arquivos da demonstração utilizam `==` para tornar explícita
+a versão consultada. Isso evita confundir um intervalo permitido
+com uma versão efetivamente instalada.
+
+### Persistência e escrita atômica
+
+O estado registra `schema_version`, `file`, `last_scan` e `known`.
+Cada ocorrência mantém sua data `first_seen` entre rodadas.
+
+A gravação utiliza arquivo temporário no mesmo diretório e
+`Rename`, com permissão `0o600`. Arquivos corrompidos produzem
+um erro claro e não são apagados automaticamente.
+
+### Falhas e limite de taxa
+
+Uma falha na consulta não transforma os avisos anteriores em
+resolvidos: o monitor preserva o estado.
+
+O modo periódico usa intervalo padrão de uma hora e mínimo de
+um minuto. A opção `--once` permite executar rodadas isoladas
+para demonstrações e integração contínua.
+
+## Validação
+
+O `Justfile` disponibiliza:
+
+```bash
+just test
+just lint
+```
+
+Essas tarefas executam, respectivamente:
+
+```bash
+go test -race ./...
+golangci-lint run --timeout=5m
+```
+
+No desenvolvimento do núcleo e do cenário do monitor:
+
+- os testes do projeto passaram;
+- o núcleo passou com `-race` e 87,7% de cobertura;
+- o lint terminou com `0 issues`;
+- as seis etapas do roteiro do monitor passaram.
+
+O workflow `.github/workflows/ci.yml` verifica build, testes com
+`-race` e lint em pull requests e em pushes para a `main`.
+
+**Pendente antes da entrega:** repetir a validação na versão final,
+confirmar o CI verde e obter a revisão de Leonardo e Léo.
+
+## Segurança e limites
+
+As consultas de vulnerabilidades e metadados de pacotes utilizam
+as APIs públicas OSV.dev e PyPI. Os nomes e versões consultados
+são enviados aos serviços correspondentes.
+
+A demonstração não explora as vulnerabilidades nem instala os
+pacotes Python usados como exemplos. Ela lê arquivos de dependências
+e consulta os avisos conhecidos.
+
+O roteiro usa estado temporário e o remove ao terminar.
+Não utiliza credenciais nem uma base privada de vulnerabilidades.
+
+A ausência de avisos em uma consulta não garante ausência de falhas.
+A ferramenta depende da disponibilidade e da cobertura das bases
+consultadas.

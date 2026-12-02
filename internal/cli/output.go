@@ -236,13 +236,10 @@ func printVulnsVerbose(
 
 		for _, v := range vlist {
 			id := preferredID(v)
-			sevColor := severityColorFn(v.Severity)
 
 			fmt.Printf(
 				"\n        %s  %s\n",
-				sevColor(
-					padRight(strings.ToUpper(v.Severity), 8),
-				),
+				severityLabel(v.Severity),
 				ui.Magenta(id),
 			)
 			fmt.Printf(
@@ -269,7 +266,6 @@ func printVulnsVerbose(
 
 func printVulnLine(v types.Vulnerability) {
 	id := preferredID(v)
-	sevColor := severityColorFn(v.Severity)
 
 	fixedStr := ""
 	if v.FixedIn != "" {
@@ -279,9 +275,7 @@ func printVulnLine(v types.Vulnerability) {
 
 	fmt.Printf(
 		"        %s  %s  %s  %s\n",
-		sevColor(
-			padRight(strings.ToUpper(v.Severity), 8),
-		),
+		severityLabel(v.Severity),
 		ui.Blue(padRight(id, 16)),
 		ui.HiBlack(truncate(v.Summary, 38)),
 		fixedStr,
@@ -353,7 +347,7 @@ func severityBreakdown(
 	var parts []string
 	for _, sev := range order {
 		if n := counts[sev]; n > 0 {
-			sevColor := severityColorFn(sev)
+			sevColor := severityTextColorFn(sev)
 			parts = append(parts, sevColor(fmt.Sprintf(
 				"%d %s", n, strings.ToLower(sev),
 			)))
@@ -527,14 +521,45 @@ func changeColorFn(
 	}
 }
 
+// severityLabel renders the fixed-width severity column. The text is
+// padded with one space on each side so that, when a background color is
+// used, the label reads as a badge. With colors disabled (NO_COLOR,
+// --no-color or output piped to a file) only the plain padded text is left,
+// so the columns stay aligned either way.
+func severityLabel(sev string) string {
+	label := " " + padRight(strings.ToUpper(sev), 8) + " "
+	return severityColorFn(sev)(label)
+}
+
+// severityColorFn picks the style for a severity: CRITICAL and HIGH get a
+// background color, MODERATE and LOW keep a plain text color.
 func severityColorFn(
 	sev string,
 ) func(a ...any) string {
 	switch strings.ToUpper(sev) {
 	case severityCritical:
-		return ui.Red
+		return ui.CriticalBadge
 	case severityHigh:
+		return ui.HighBadge
+	case severityModerate:
+		return ui.HiYellow
+	case severityLow:
+		return ui.Cyan
+	default:
+		return ui.HiBlack
+	}
+}
+
+// severityTextColorFn is the text-only palette used inside running text
+// (the "2 critical, 1 high" breakdown), where a background would be noisy.
+func severityTextColorFn(
+	sev string,
+) func(a ...any) string {
+	switch strings.ToUpper(sev) {
+	case severityCritical:
 		return ui.RedBold
+	case severityHigh:
+		return ui.Red
 	case severityModerate:
 		return ui.HiYellow
 	case severityLow:

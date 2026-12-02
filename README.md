@@ -13,7 +13,7 @@ _Esta é uma visão geral rápida — teoria de segurança, arquitetura e orient
 
 ## 🎯 Objective
 
-Construir uma ferramenta em Go que escaneia dependências Python (`pyproject.toml` e `requirements.txt`) em busca de vulnerabilidades conhecidas (CVEs) via OSV.dev, e atualiza as dependências para versões seguras e estáveis.
+Construir uma ferramenta em Go que escaneia dependências Python (`pyproject.toml`, `requirements.txt` e `requirements.in`) em busca de vulnerabilidades conhecidas (CVEs) via OSV.dev, e atualiza as dependências para versões seguras e estáveis.
 
 ## 🧠 Learning Outcomes
 
@@ -68,7 +68,15 @@ go install github.com/CarterPerez-dev/angela/cmd/angela@latest
 angela scan
 ```
 
-Teste com os arquivos em `testdata/` (`pyproject.toml` e `requirements.txt`).
+Teste com os arquivos em `testdata/` (`pyproject.toml`, `requirements.txt` e `requirements.in`):
+
+```bash
+angela scan --file testdata/pyproject.toml          # selos de severidade coloridos
+NO_COLOR=1 angela scan --file testdata/pyproject.toml
+angela check --file testdata/requirements.in        # suporte a pip-tools
+angela cache stats                                  # rode algumas vezes e compare
+go test ./...
+```
 
 ## 🎬 Demo
 
@@ -117,13 +125,81 @@ angela scan
 
 ## Comandos
 
-| Comando              | Descrição                                                                 |
-| -------------------- | ------------------------------------------------------------------------- |
-| `angela init`        | Inicializa um novo arquivo de configuração `.angela.toml`                 |
-| `angela update`      | Atualiza todas as dependências Python para versões estáveis mais recentes |
-| `angela check`       | Visualiza atualizações disponíveis sem modificar os arquivos              |
-| `angela scan`        | Escaneia dependências em busca de CVEs conhecidas via OSV.dev             |
-| `angela cache clear` | Limpa o cache local de ETag e de versões                                  |
+| Comando              | Descrição                                                                          |
+| -------------------- | ---------------------------------------------------------------------------------- |
+| `angela init`        | Inicializa um novo `pyproject.toml` com a seção `[tool.angela]`                    |
+| `angela update`      | Atualiza todas as dependências Python para versões estáveis mais recentes          |
+| `angela check`       | Visualiza atualizações disponíveis sem modificar os arquivos                       |
+| `angela scan`        | Escaneia dependências em busca de CVEs conhecidas via OSV.dev                      |
+| `angela monitor`     | Reescaneia um arquivo fixado com `==` em intervalos e alerta só sobre mudanças     |
+| `angela cache stats` | Mostra entradas, tamanho, idade e taxa de acerto do cache (atalho: `angela stats`) |
+| `angela cache clear` | Limpa o cache local de ETag e de versões e zera os contadores de acerto            |
+
+Use `angela <comando> --help` para ver todas as flags e exemplos de cada comando.
+
+### Arquivos suportados
+
+O tipo do arquivo é escolhido pela extensão (padrão: `pyproject.toml`):
+
+| Arquivo            | Como é lido                                                                |
+| ------------------ | -------------------------------------------------------------------------- |
+| `pyproject.toml`   | `[project.dependencies]` e `[project.optional-dependencies]`               |
+| `requirements.txt` | Formato do pip (qualquer `*.txt`)                                          |
+| `requirements.in`  | Entrada do [pip-tools](https://github.com/jazzband/pip-tools) (`*.in`)     |
+
+No fluxo do pip-tools, a angela atualiza o `.in` (dependências de alto nível) e **não** o `requirements.txt`, que é gerado. Depois do `update`, ela lembra de rodar o `pip-compile`:
+
+```bash
+angela update --file requirements.in
+pip-compile requirements.in   # regenera o requirements.txt fixado
+```
+
+Comentários, linhas de opção (`-c constraints.txt`, `-r base.in`) e o espaçamento antes de comentários inline são preservados.
+
+### Flags comuns
+
+| Flag                     | Onde                                         | Descrição                                                         |
+| ------------------------ | -------------------------------------------- | ----------------------------------------------------------------- |
+| `-v`, `--verbose`        | todos                                        | Mostra todos os detalhes das vulnerabilidades                     |
+| `--min-severity <nível>` | todos                                        | Severidade mínima exibida (`critical`, `high`, `moderate`, `low`) |
+| `--no-color`             | todos                                        | Desativa as cores (equivale a `NO_COLOR=1`)                       |
+| `--json`                 | `scan`, `check`, `update`, `monitor`, `stats` | Saída em JSON indentado, sem banner, spinner ou cores             |
+| `--json-compact`         | `scan`, `check`, `update`, `monitor`, `stats` | Saída em JSON de uma linha, para agregação de logs                |
+
+### Severidade e cores
+
+No `scan`, a severidade aparece como um selo de largura fixa: **CRITICAL** com fundo vermelho e **HIGH** com fundo amarelo, para saltarem aos olhos mesmo em relatórios longos. MODERATE e LOW usam só a cor do texto.
+
+As cores são desligadas automaticamente quando a variável [`NO_COLOR`](https://no-color.org) está definida com qualquer valor, quando `--no-color` é passado ou quando a saída não é um terminal (ex.: redirecionada para arquivo). O texto e o alinhamento das colunas continuam iguais.
+
+```bash
+NO_COLOR=1 angela scan --file testdata/pyproject.toml
+```
+
+### Estatísticas do cache
+
+`angela cache stats` mostra quantos pacotes estão em cache, o espaço em disco, a entrada mais antiga e a mais recente, a idade média e como as consultas foram atendidas nas execuções anteriores:
+
+```
+Cache Statistics
+────────────────────────────────────────────
+Total entries:     42
+Cache size:        1.2 MB
+Oldest entry:      7 days ago (requests.json)
+Newest entry:      5 minutes ago (flask.json)
+Average age:       2 days 4 hours
+
+Hit rate:          83% of 120 lookups
+Hits:              88
+Revalidated (304): 12
+Misses:            20
+```
+
+- **Hits**: entrada fresca usada sem nenhuma requisição de rede.
+- **Revalidated**: entrada vencida confirmada pelo PyPI com `304 Not Modified` (ETag).
+- **Misses**: nada utilizável em cache, a resposta completa foi baixada.
+
+Os contadores ficam em `~/.angela/cache/_stats.json` e são zerados por `angela cache clear`. Uma taxa abaixo de 50% depois de várias execuções indica que o TTL de 1 hora pode ser curto para o seu uso.
 
 ## 📚 Learning Resources
 

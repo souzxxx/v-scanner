@@ -8,6 +8,7 @@ Tests:
   TestUpdateFile                    - two packages updated, comments preserved, untouched package unchanged
   TestUpdateFilePreservesFormatting - original casing kept after case-insensitive name match
   TestUpdateFileNotFound            - returns error when package is not in the file
+  TestUpdateFileKeepsCommentSpacing - whitespace before an inline comment and CRLF endings survive
 */
 
 package requirements
@@ -97,5 +98,26 @@ func TestUpdateFileNotFound(t *testing.T) {
 	})
 	if err == nil {
 		t.Error("expected error for missing dependency")
+	}
+}
+
+func TestUpdateFileKeepsCommentSpacing(t *testing.T) {
+	t.Parallel()
+
+	content := "requests>=2.28.0  # HTTP client\r\nflask>=2.0.0\r\n"
+	path := filepath.Join(t.TempDir(), "requirements.in")
+	os.WriteFile(path, []byte(content), 0o600) //nolint:errcheck
+
+	if err := UpdateFile(path, map[string]string{
+		"requests": ">=2.32.5",
+		"flask":    ">=3.1.0",
+	}); err != nil {
+		t.Fatalf("UpdateFile: %v", err)
+	}
+
+	data, _ := os.ReadFile(path) //nolint:errcheck,gosec
+	want := "requests>=2.32.5  # HTTP client\r\nflask>=3.1.0\r\n"
+	if string(data) != want {
+		t.Errorf("got %q, want %q", string(data), want)
 	}
 }

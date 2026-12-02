@@ -1,0 +1,10 @@
+# pip-tools input file: top-level dependencies only.
+# Regenerate the pinned file with: pip-compile requirements.in
+-c constraints.txt
+
+# Web
+django>=3.2.0
+requests>=2.28.0  # HTTP client
+
+# Data
+pydantic>=1.10.0

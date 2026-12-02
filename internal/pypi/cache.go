@@ -16,6 +16,7 @@ Key exports:
 
 Connects to:
   client.go (pypi) - Client holds a Cache and calls Get, Set, IsFresh, Touch, Clear
+  cache_stats.go   - hit/miss counters and the Stats snapshot used by `angela cache stats`
 */
 
 package pypi
@@ -24,6 +25,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 )
 
@@ -34,6 +36,12 @@ const DefaultCacheTTL = 1 * time.Hour
 type Cache struct {
 	dir string
 	ttl time.Duration
+
+	// lookup outcomes for this process, flushed by FlushCounters
+	// (see cache_stats.go); atomic because FetchAllVersions is concurrent
+	hits        atomic.Int64
+	revalidated atomic.Int64
+	misses      atomic.Int64
 }
 
 // CacheEntry holds a cached PyPI response alongside its freshness metadata

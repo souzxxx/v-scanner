@@ -13,11 +13,16 @@ Connects to:
   banner.go  - uses Red, Blue, White, HiBlackItalic
   spinner.go - uses CyanBold, HiMagenta
   output.go  - uses most color functions for vulnerability and update formatting
+  update.go  - calls ApplyColorMode from the root command (NO_COLOR, --no-color)
 */
 
 package ui
 
-import "github.com/fatih/color"
+import (
+	"os"
+
+	"github.com/fatih/color"
+)
 
 var (
 	Black   = color.New(color.FgBlack).SprintFunc()
@@ -105,4 +110,28 @@ var (
 	HiBlackCrossed = color.New(
 		color.FgHiBlack, color.CrossedOut,
 	).SprintFunc()
+
+	// Severity badges: background colors make the worst findings
+	// impossible to miss when a scan lists dozens of vulnerabilities.
+	CriticalBadge = color.New(
+		color.FgHiWhite, color.BgRed, color.Bold,
+	).SprintFunc()
+	HighBadge = color.New(
+		color.FgBlack, color.BgHiYellow, color.Bold,
+	).SprintFunc()
 )
+
+// ApplyColorMode decides once, at startup, whether ANSI colors are used.
+// Colors are disabled when NO_COLOR is set to any non-empty value
+// (https://no-color.org) or when the user passes --no-color. fatih/color
+// also turns colors off on its own when stdout is not a terminal.
+func ApplyColorMode(noColorFlag bool) {
+	if noColorFlag || os.Getenv("NO_COLOR") != "" {
+		color.NoColor = true
+	}
+}
+
+// ColorEnabled reports whether ANSI colors will be emitted
+func ColorEnabled() bool {
+	return !color.NoColor
+}

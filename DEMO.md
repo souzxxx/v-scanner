@@ -18,16 +18,14 @@ severidade e acompanhar mudanças de risco entre execuções.
 
 A entrega contempla os seguintes desafios:
 
-| Desafio | Funcionalidade | Situação deste documento |
+| Desafio | Funcionalidade | Situação |
 |---|---|---|
-| 1 | Severidade com cor de fundo e respeito a `NO_COLOR` | Aguardando integração e validação |
-| 2 | Estatísticas do cache: hits, misses, tamanho e idade | Aguardando integração e validação |
-| 3 | Saída estruturada com `--json` e `--json-compact` | Integrado e demonstrado |
-| 4 | Leitura de `requirements.in` e orientação sobre `pip-compile` | Aguardando integração e validação |
+| 1 | Severidade com cor de fundo e respeito a `NO_COLOR` | Integrado; cores demonstradas no GIF do scan |
+| 2 | Estatísticas do cache: hits, misses, tamanho e idade | Integrado e demonstrado |
+| 3 | Saída estruturada com `--json` e `--json-compact` | Integrado; `--json` demonstrado |
+| 4 | Leitura de `requirements.in` e orientação sobre `pip-compile` | Integrado; leitura demonstrada |
 | 7 | Monitoramento periódico com estado persistente e alertas de mudanças | Integrado e demonstrado |
 
-As pendências acima devem ser atualizadas após o merge e a validação
-das funcionalidades na `main`.
 
 ## Executar o projeto
 
@@ -76,16 +74,50 @@ A opção `--json-compact` produz JSON em uma única linha.
 
 ![Scan de vulnerabilidades e resumo em JSON](assets/demo-scan-json.gif)
 
-A gravação mostra o scan e o resumo estruturado da versão integrada.
-A apresentação das novas cores será conferida após a integração
-do Desafio 1.
+A gravação mostra as severidades com as novas cores, incluindo
+fundo vermelho para `CRITICAL`, e o resumo estruturado em JSON.
+
+Para desabilitar as cores, utilize a opção global `--no-color`
+ou a variável de ambiente `NO_COLOR=1`.
+
+O GIF tem aproximadamente 15 segundos.
 
 ## Demonstração 2 — estatísticas e requirements.in
 
-Pendente de integração dos Desafios 2 e 4.
+O arquivo `testdata/requirements.in` contém as dependências diretas
+do projeto, com comentários e intervalos de versões.
 
-Após o merge, esta seção receberá os comandos verificados e o GIF
-demonstrando as estatísticas do cache e a leitura de `requirements.in`.
+Consulte as atualizações sem modificar o arquivo:
+
+```bash
+./bin/angela check --file testdata/requirements.in
+```
+
+Repita a consulta para exercitar o reaproveitamento do cache:
+
+```bash
+./bin/angela check --file testdata/requirements.in
+```
+
+Veja as estatísticas:
+
+```bash
+./bin/angela stats
+```
+
+O comando também está disponível como `./bin/angela cache stats`.
+
+![Estatísticas do cache e leitura de requirements.in](assets/demo-stats-requirements.gif)
+
+A gravação mostra três pacotes consultados e, ao final, nove hits
+e três misses acumulados, correspondentes a 75% de aproveitamento
+em doze consultas. Os valores dependem do histórico do cache local.
+
+O comentário no arquivo orienta a regeneração das versões fixadas
+com `pip-compile requirements.in`. O GIF demonstra a leitura do `.in`
+e as estatísticas; não executa o `pip-compile`.
+
+O GIF tem aproximadamente 12 segundos.
 
 ## Demonstração 3 — monitor e mudanças de risco
 
@@ -199,8 +231,9 @@ No desenvolvimento do núcleo e do cenário do monitor:
 O workflow `.github/workflows/ci.yml` verifica build, testes com
 `-race` e lint em pull requests e em pushes para a `main`.
 
-**Pendente antes da entrega:** repetir a validação na versão final,
-confirmar o CI verde e obter a revisão de Leonardo e Léo.
+Após integrar as funcionalidades, `go test -race ./...` passou
+e `golangci-lint run` terminou com `0 issues`.
+
 
 ## Segurança e limites
 
